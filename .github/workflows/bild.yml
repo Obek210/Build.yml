@@ -1,0 +1,1370 @@
+name: Build Soya Qilichi APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Muhitni tayyorlash (Node.js 20 va Java 17)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java JDK 17 o'rnatish
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Loyiha fayllarini va HTML5 o'yinni yaratish
+        run: |
+          mkdir -p www
+          cat << 'EOF' > package.json
+          {
+            "name": "soya-qilichi-afsona",
+            "version": "1.0.0",
+            "description": "Soya Qilichi: Afsona - Offline 2D RPG Game",
+            "dependencies": {
+              "@capacitor/android": "^6.0.0",
+              "@capacitor/cli": "^6.0.0",
+              "@capacitor/core": "^6.0.0"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "uz.otabek.soyaqilichi",
+            "appName": "Soya Qilichi",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            },
+            "android": {
+              "allowMixedContent": true
+            }
+          }
+          EOF
+
+          cat << 'GAME_HTML_EOF' > www/index.html
+          <!DOCTYPE html>
+          <html lang="uz">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+            <title>Soya Qilichi: Afsona</title>
+            <style>
+              * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-touch-callout: none;
+                font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+              }
+              html, body {
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                background: #0d0a12;
+                color: #f8e8c8;
+              }
+              canvas {
+                display: block;
+                width: 100vw;
+                height: 100vh;
+              }
+              .ui-layer {
+                position: fixed;
+                inset: 0;
+                pointer-events: none;
+              }
+              .interactive {
+                pointer-events: auto;
+              }
+              .hidden {
+                display: none !important;
+              }
+
+              /* Top Left Icons */
+              .top-left-bar {
+                position: absolute;
+                top: 14px;
+                left: 16px;
+                display: flex;
+                gap: 10px;
+                z-index: 20;
+              }
+              .icon-btn {
+                width: 44px;
+                height: 44px;
+                background: linear-gradient(180deg, #4b382a 0%, #241914 100%);
+                border: 2.5px solid #e6b85c;
+                border-radius: 10px;
+                box-shadow: 0 4px 0 #120c09, inset 0 1px 2px rgba(255,230,150,0.4);
+                color: #ffd56b;
+                font-size: 20px;
+                font-weight: bold;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: transform 0.08s;
+              }
+              .icon-btn:active {
+                transform: translateY(3px);
+                box-shadow: 0 1px 0 #120c09;
+              }
+
+              /* Gold & Stats Pill */
+              .currency-bar {
+                position: absolute;
+                top: 14px;
+                left: 180px;
+                display: flex;
+                gap: 12px;
+                z-index: 20;
+              }
+              .pill {
+                background: rgba(20, 14, 24, 0.85);
+                border: 2px solid #c99a45;
+                border-radius: 20px;
+                padding: 6px 14px;
+                font-size: 14px;
+                font-weight: 800;
+                color: #ffd97d;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                box-shadow: 0 3px 8px rgba(0,0,0,0.6);
+              }
+
+              /* Main Menu Right Panel */
+              .menu-right {
+                position: absolute;
+                right: 4%;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 300px;
+                max-width: 44vw;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                z-index: 15;
+              }
+              .game-logo {
+                text-align: center;
+                margin-bottom: 6px;
+              }
+              .game-logo .sub-top {
+                font-size: 11px;
+                letter-spacing: 3px;
+                color: #e2b86b;
+                text-transform: uppercase;
+                font-weight: bold;
+              }
+              .game-logo h1 {
+                font-size: clamp(24px, 4vw, 36px);
+                font-weight: 900;
+                background: linear-gradient(180deg, #fff3b0 0%, #f5b027 55%, #b86b0b 100%);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                filter: drop-shadow(0 3px 0 #1c0f05) drop-shadow(0 0 12px rgba(255,190,50,0.45));
+                letter-spacing: 1px;
+                line-height: 1.05;
+              }
+              .game-logo .sub-bot {
+                font-size: 12px;
+                font-weight: 800;
+                color: #ffcf6e;
+                letter-spacing: 2px;
+                text-shadow: 0 2px 3px #000;
+              }
+
+              .menu-btn {
+                width: 100%;
+                height: 48px;
+                background: linear-gradient(180deg, #3e2e24 0%, #1e1512 100%);
+                border: 2.5px solid #d4a14a;
+                border-radius: 10px;
+                box-shadow: 0 4px 0 #0e0907, inset 0 1px 1px rgba(255,220,140,0.35);
+                display: flex;
+                align-items: center;
+                padding: 0 12px;
+                gap: 12px;
+                cursor: pointer;
+                transition: transform 0.08s, filter 0.12s;
+              }
+              .menu-btn:hover {
+                filter: brightness(1.15);
+              }
+              .menu-btn:active {
+                transform: translateY(3px);
+                box-shadow: 0 1px 0 #0e0907;
+              }
+              .menu-btn .btn-badge {
+                width: 34px;
+                height: 34px;
+                border-radius: 7px;
+                background: linear-gradient(180deg, #f3be52 0%, #a86814 100%);
+                border: 1.5px solid #fff0b3;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 18px;
+                color: #1f1205;
+                flex-shrink: 0;
+              }
+              .menu-btn .btn-label {
+                flex: 1;
+                text-align: center;
+                font-size: 16px;
+                font-weight: 900;
+                letter-spacing: 1px;
+                color: #ffdf8e;
+                text-shadow: 0 2px 2px #000;
+              }
+
+              /* Hero Selector Strip on Main Menu */
+              .hero-strip {
+                position: absolute;
+                bottom: 14px;
+                left: 16px;
+                display: flex;
+                gap: 8px;
+                background: rgba(18, 12, 22, 0.85);
+                border: 2px solid #b58438;
+                padding: 7px 10px;
+                border-radius: 12px;
+                z-index: 15;
+              }
+              .hero-card {
+                width: 48px;
+                height: 48px;
+                border-radius: 8px;
+                border: 2px solid #594433;
+                background: #231829;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                font-size: 20px;
+                position: relative;
+              }
+              .hero-card.active {
+                border-color: #ffd059;
+                box-shadow: 0 0 10px rgba(255, 208, 89, 0.7);
+                background: #3b283f;
+              }
+              .hero-card span {
+                font-size: 9px;
+                font-weight: bold;
+                color: #f3d7a4;
+                margin-top: 1px;
+              }
+
+              /* Modal Windows (Episodes, Inventory, Boss Rush, Settings) */
+              .modal-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(8, 5, 14, 0.82);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 50;
+                padding: 14px;
+              }
+              .rpg-window {
+                width: 760px;
+                max-width: 96vw;
+                max-height: 90vh;
+                background: linear-gradient(180deg, #1d152b 0%, #120d1c 100%);
+                border: 3px solid #d9a74a;
+                border-radius: 14px;
+                box-shadow: 0 12px 40px rgba(0,0,0,0.9), inset 0 0 20px rgba(217,167,74,0.15);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+              }
+              .win-header {
+                padding: 12px 18px;
+                background: linear-gradient(90deg, #2b1e3d 0%, #3d294a 50%, #2b1e3d 100%);
+                border-bottom: 2px solid #9e742c;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+              }
+              .win-title {
+                font-size: 18px;
+                font-weight: 900;
+                color: #ffd670;
+                letter-spacing: 1px;
+              }
+              .close-btn {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                border: 2px solid #d9a74a;
+                background: #3a1a22;
+                color: #ffd670;
+                font-weight: 900;
+                font-size: 16px;
+                cursor: pointer;
+              }
+              .win-body {
+                padding: 16px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+              }
+
+              /* Episode Cards */
+              .episode-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                gap: 12px;
+              }
+              .ep-card {
+                background: linear-gradient(180deg, #2b203d 0%, #191224 100%);
+                border: 2px solid #6b5233;
+                border-radius: 10px;
+                padding: 12px;
+                text-align: center;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+              }
+              .ep-card.unlocked {
+                border-color: #e6b450;
+              }
+              .ep-card h3 {
+                color: #ffdf85;
+                font-size: 15px;
+              }
+              .ep-card p {
+                font-size: 12px;
+                color: #bfa9d4;
+              }
+              .gold-action-btn {
+                padding: 9px 14px;
+                border-radius: 8px;
+                border: 2px solid #fff0b3;
+                background: linear-gradient(180deg, #f7c352 0%, #b87314 100%);
+                color: #1f1103;
+                font-weight: 900;
+                font-size: 13px;
+                cursor: pointer;
+                box-shadow: 0 3px 0 #5e3906;
+              }
+              .gold-action-btn:disabled {
+                background: #3a3342;
+                border-color: #5c5366;
+                color: #8b8096;
+                box-shadow: none;
+                cursor: not-allowed;
+              }
+
+              /* Inventory Layout */
+              .inv-layout {
+                display: grid;
+                grid-template-columns: 1fr 1.2fr;
+                gap: 14px;
+              }
+              .inv-box {
+                background: rgba(13, 9, 20, 0.7);
+                border: 1.5px solid #59436e;
+                border-radius: 10px;
+                padding: 12px;
+              }
+              .item-grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+                margin-top: 8px;
+              }
+              .item-slot {
+                background: #251a36;
+                border: 2px solid #7b5ba1;
+                border-radius: 8px;
+                padding: 8px 4px;
+                text-align: center;
+                cursor: pointer;
+              }
+              .item-slot.equipped {
+                border-color: #ffd25a;
+                background: #3d2a4d;
+              }
+              .rarity-legendary { border-color: #ff9d2e !important; }
+              .rarity-epic { border-color: #c35eff !important; }
+
+              /* In-Game HUD */
+              .battle-hud {
+                position: fixed;
+                inset: 0;
+                pointer-events: none;
+                z-index: 30;
+              }
+              .hud-top {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                padding: 12px 16px;
+              }
+              .hp-block {
+                width: 220px;
+                max-width: 36vw;
+              }
+              .hp-name {
+                font-size: 13px;
+                font-weight: 900;
+                color: #ffe08a;
+                text-shadow: 0 2px 2px #000;
+                margin-bottom: 3px;
+                display: flex;
+                justify-content: space-between;
+              }
+              .bar-outer {
+                width: 100%;
+                height: 14px;
+                background: #1a1114;
+                border: 2px solid #d4a14a;
+                border-radius: 8px;
+                overflow: hidden;
+              }
+              .bar-fill-hp {
+                height: 100%;
+                width: 100%;
+                background: linear-gradient(90deg, #32b846 0%, #7ef255 100%);
+                transition: width 0.12s;
+              }
+              .bar-fill-boss {
+                height: 100%;
+                width: 100%;
+                background: linear-gradient(90deg, #b82525 0%, #ff5938 100%);
+                transition: width 0.12s;
+              }
+              .bar-fill-en {
+                height: 100%;
+                width: 100%;
+                background: linear-gradient(90deg, #1d7ed6 0%, #5ce1ff 100%);
+              }
+
+              /* Touch Controls */
+              .touch-left {
+                position: absolute;
+                bottom: 22px;
+                left: 24px;
+                width: 124px;
+                height: 124px;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.08);
+                border: 2px solid rgba(255, 215, 110, 0.35);
+                pointer-events: auto;
+                touch-action: none;
+              }
+              .joystick-knob {
+                position: absolute;
+                width: 48px;
+                height: 48px;
+                border-radius: 50%;
+                background: radial-gradient(circle, rgba(255,220,130,0.75) 0%, rgba(180,120,30,0.55) 100%);
+                border: 2px solid #ffe49e;
+                left: 36px;
+                top: 36px;
+                pointer-events: none;
+              }
+              .touch-right {
+                position: absolute;
+                bottom: 20px;
+                right: 22px;
+                width: 185px;
+                height: 150px;
+                pointer-events: auto;
+                touch-action: none;
+              }
+              .act-btn {
+                position: absolute;
+                border-radius: 50%;
+                background: rgba(34, 24, 20, 0.72);
+                border: 2.5px solid rgba(240, 190, 90, 0.75);
+                color: #ffe396;
+                font-weight: 900;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+              }
+              .act-btn:active {
+                transform: scale(0.92);
+                background: rgba(212, 161, 74, 0.45);
+              }
+              #btn-atk { width: 68px; height: 68px; right: 68px; bottom: 8px; font-size: 26px; }
+              #btn-jmp { width: 58px; height: 58px; right: 4px; bottom: 14px; font-size: 22px; }
+              #btn-dsh { width: 52px; height: 52px; right: 124px; bottom: 56px; font-size: 18px; }
+              #btn-ult { width: 56px; height: 56px; right: 12px; bottom: 82px; font-size: 22px; border-color: #5ce1ff; }
+            </style>
+          </head>
+          <body>
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- MAIN MENU UI -->
+            <div id="mainMenuUI" class="ui-layer">
+              <div class="top-left-bar interactive">
+                <button class="icon-btn" onclick="openModal('settingsModal')" title="Sozlamalar">⚙️</button>
+                <button class="icon-btn" onclick="openModal('achieveModal')" title="Yutuqlar">🏆</button>
+                <button class="icon-btn" onclick="toggleAudio()" id="soundBtn" title="Ovoz">🔊</button>
+              </div>
+
+              <div class="currency-bar">
+                <div class="pill">🪙 <span id="goldDisplay">1250</span></div>
+                <div class="pill">⚔️ Quvvat: <span id="powerDisplay">420</span></div>
+              </div>
+
+              <!-- 6 Heroes Quick Select -->
+              <div class="hero-strip interactive" id="heroStrip"></div>
+
+              <!-- Right Menu Stack -->
+              <div class="menu-right interactive">
+                <div class="game-logo">
+                  <div class="sub-top">OFLAYN 2D RPG</div>
+                  <h1>SOYA QILICHI</h1>
+                  <div class="sub-bot">AFSONA</div>
+                </div>
+
+                <button class="menu-btn" onclick="openModal('storyModal')">
+                  <div class="btn-badge">📜</div>
+                  <div class="btn-label">SYUJET</div>
+                </button>
+
+                <button class="menu-btn" onclick="startBattle('arena', 0)">
+                  <div class="btn-badge">⚔️</div>
+                  <div class="btn-label">ARENA 1 VS 1</div>
+                </button>
+
+                <button class="menu-btn" onclick="openModal('bossModal')">
+                  <div class="btn-badge">💀</div>
+                  <div class="btn-label">BOSS-RUSH</div>
+                </button>
+
+                <button class="menu-btn" onclick="openModal('invModal')">
+                  <div class="btn-badge">🛡️</div>
+                  <div class="btn-label">JIHOZLAR</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- IN-GAME BATTLE HUD -->
+            <div id="battleHUD" class="battle-hud hidden">
+              <div class="hud-top">
+                <div style="display:flex; gap:10px; align-items:center;">
+                  <button class="icon-btn interactive" onclick="exitToMenu()">☰</button>
+                  <div class="hp-block">
+                    <div class="hp-name"><span id="hudPlayerName">TEMUR</span><span id="hudCombo"></span></div>
+                    <div class="bar-outer"><div class="bar-fill-hp" id="hudPlayerHP"></div></div>
+                    <div class="bar-outer" style="height:8px; margin-top:4px;"><div class="bar-fill-en" id="hudPlayerEN"></div></div>
+                  </div>
+                </div>
+
+                <div class="pill" id="hudWaveInfo">1-EPIZOD</div>
+
+                <div class="hp-block">
+                  <div class="hp-name"><span id="hudEnemyName">SOYA JANGCHISI</span></div>
+                  <div class="bar-outer"><div class="bar-fill-boss" id="hudEnemyHP"></div></div>
+                </div>
+              </div>
+
+              <!-- Touch Controls -->
+              <div class="touch-left" id="joystickZone">
+                <div class="joystick-knob" id="joystickKnob"></div>
+              </div>
+              <div class="touch-right">
+                <div class="act-btn" id="btn-dsh">💨</div>
+                <div class="act-btn" id="btn-atk">⚔️</div>
+                <div class="act-btn" id="btn-jmp">⬆️</div>
+                <div class="act-btn" id="btn-ult">⚡</div>
+              </div>
+            </div>
+
+            <!-- STORY MODAL -->
+            <div id="storyModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModals()">
+              <div class="rpg-window">
+                <div class="win-header">
+                  <div class="win-title">📜 SYUJET EPIZODLARI</div>
+                  <button class="close-btn" onclick="closeModals()">✕</button>
+                </div>
+                <div class="win-body">
+                  <div class="episode-grid" id="episodeGrid"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- INVENTORY MODAL -->
+            <div id="invModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModals()">
+              <div class="rpg-window">
+                <div class="win-header">
+                  <div class="win-title">🛡️ AFSONAVIY JIHOZLAR VA KUCHAYTIRISH</div>
+                  <button class="close-btn" onclick="closeModals()">✕</button>
+                </div>
+                <div class="win-body">
+                  <div class="inv-layout">
+                    <div class="inv-box" id="equippedPanel"></div>
+                    <div class="inv-box">
+                      <div style="font-weight:bold; color:#ffd670;">Sumkadagi Qurollar (Tanlang):</div>
+                      <div class="item-grid" id="inventoryGrid"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOSS RUSH MODAL -->
+            <div id="bossModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModals()">
+              <div class="rpg-window">
+                <div class="win-header">
+                  <div class="win-title">💀 QIZIL OY: BOSS-RUSH REJIMI</div>
+                  <button class="close-btn" onclick="closeModals()">✕</button>
+                </div>
+                <div class="win-body">
+                  <p style="color:#e6d3f5; font-size:14px;">Ketma-ket 4 ta kuchli sarkardaga qarshi yagona jon bilan jang qiling! Har bir g'alaba katta oltin mukofot beradi.</p>
+                  <div class="episode-grid">
+                    <div class="ep-card unlocked"><h3>1. Temir Qalqon</h3><p>HP: 240 | Zarar: 18</p></div>
+                    <div class="ep-card unlocked"><h3>2. Zindon Ovchisi</h3><p>HP: 310 | Zarar: 24</p></div>
+                    <div class="ep-card unlocked"><h3>3. Olov Dev</h3><p>HP: 400 | Zarar: 30</p></div>
+                    <div class="ep-card unlocked"><h3>4. Soya Hukmdori</h3><p>HP: 520 | Zarar: 38</p></div>
+                  </div>
+                  <button class="gold-action-btn" style="padding:14px; font-size:16px;" onclick="startBattle('bossrush', 0)">▶ BOSS-RUSHNI BOSHLASH</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SETTINGS & ACHIEVEMENTS MODAL -->
+            <div id="settingsModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModals()">
+              <div class="rpg-window" style="width:440px;">
+                <div class="win-header">
+                  <div class="win-title">⚙️ SOZLAMALAR VA BOSHQARUV</div>
+                  <button class="close-btn" onclick="closeModals()">✕</button>
+                </div>
+                <div class="win-body">
+                  <p style="font-size:14px; line-height:1.5;">
+                    <b>Mobil boshqaruv:</b> Chapda joystik (yurish), o'ngda ⚔️ hujum, ⬆️ sakrash, 💨 siljish, ⚡ chaqmoq zarbasi.<br><br>
+                    <b>Klaviatura:</b> A/D yoki Strelkalar (yurish), W/Space (sakrash), J/Z (hujum), K/X (siljish), L/C (chaqmoq).
+                  </p>
+                  <button class="gold-action-btn" onclick="resetSave()">🔄 Progressni Qayta Boshlash</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="achieveModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModals()">
+              <div class="rpg-window" style="width:460px;">
+                <div class="win-header">
+                  <div class="win-title">🏆 QAHRAMON YUTUQLARI</div>
+                  <button class="close-btn" onclick="closeModals()">✕</button>
+                </div>
+                <div class="win-body" id="achieveList"></div>
+              </div>
+            </div>
+
+            <script>
+              // --- AUDIO SYNTHESIZER (100% OFFLINE) ---
+              let audioCtx = null;
+              let soundEnabled = true;
+              function playTone(freq, type, dur, vol = 0.15) {
+                if (!soundEnabled) return;
+                try {
+                  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                  const osc = audioCtx.createOscillator();
+                  const gain = audioCtx.createGain();
+                  osc.type = type;
+                  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                  osc.frequency.exponentialRampToValueAtTime(freq * 0.4, audioCtx.currentTime + dur);
+                  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+                  osc.connect(gain);
+                  gain.connect(audioCtx.destination);
+                  osc.start();
+                  osc.stop(audioCtx.currentTime + dur);
+                } catch (e) {}
+              }
+              function toggleAudio() {
+                soundEnabled = !soundEnabled;
+                document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+              }
+
+              // --- GAME DATA & SAVE STATE ---
+              const HEROES = [
+                { id: 0, name: "Temur", role: "Qilichboz", icon: "🗡️", color: "#d94e34", cape: "#8c1d18", hp: 220, atk: 26, spd: 4.5, weapon: "sword" },
+                { id: 1, name: "Zuhra", role: "Soya Ovchisi", icon: "🥷", color: "#6d38a8", cape: "#3a1763", hp: 185, atk: 32, spd: 5.8, weapon: "dagger" },
+                { id: 2, name: "Bahodir", role: "Tog' Bahodiri", icon: "🪓", color: "#d4882a", cape: "#5c3812", hp: 300, atk: 34, spd: 3.6, weapon: "axe" },
+                { id: 3, name: "Mirzo", role: "Olov Sehrgari", icon: "🔮", color: "#2b8cbe", cape: "#154c6e", hp: 175, atk: 38, spd: 4.4, weapon: "staff" },
+                { id: 4, name: "Alpomish", role: "Nayzador", icon: "🔱", color: "#2ca25f", cape: "#165934", hp: 240, atk: 29, spd: 4.7, weapon: "spear" },
+                { id: 5, name: "Qorako'z", role: "Temir Golem", icon: "🤖", color: "#637381", cape: "#2d3742", hp: 340, atk: 30, spd: 3.2, weapon: "hammer" }
+              ];
+
+              const EPISODES = [
+                { id: 0, title: "1. Tungi Qovoqxona", desc: "Qaroqchilar to'dasidan qishloqni himoya qiling.", reward: 250, bg: "tavern", enemies: ["Qaroqchi", "Qilichli Qo'riqchi"] },
+                { id: 1, title: "2. Ko'prik Ustidagi Jang", desc: "Moviy oy ostida qal'a darvozasini yorib o'ting.", reward: 400, bg: "bridge", enemies: ["Nayzador", "Temir Qalqon"] },
+                { id: 2, title: "3. Qorong'u Zindon", desc: "Yer osti g'orlaridagi skelet va devlarni yenging.", reward: 600, bg: "dungeon", enemies: ["Skelet Kamonchi", "Zindon Ovchisi"] },
+                { id: 3, title: "4. Qizil Oy Qal'asi", desc: "Xoin qirolning bosh sarkardasi bilan hal qiluvchi jang.", reward: 950, bg: "arena", enemies: ["Olov Dev", "Soya Hukmdori"] }
+              ];
+
+              const DEFAULT_SAVE = {
+                gold: 1250,
+                selectedHero: 0,
+                unlockedEp: 3,
+                wins: 0,
+                equippedId: 0,
+                items: [
+                  { id: 0, name: "Po'lat Qilich", icon: "⚔️", atk: 12, hp: 30, lvl: 1, rarity: "common" },
+                  { id: 1, name: "Samoviy Tig'", icon: "🗡️", atk: 24, hp: 60, lvl: 1, rarity: "epic" },
+                  { id: 2, name: "Ajdaho Qalqoni", icon: "🛡️", atk: 15, hp: 120, lvl: 1, rarity: "epic" },
+                  { id: 3, name: "Qizil Oy Nayzasi", icon: "🔱", atk: 38, hp: 90, lvl: 1, rarity: "legendary" }
+                ]
+              };
+
+              let save = JSON.parse(localStorage.getItem('soya_qilichi_save') || 'null') || JSON.parse(JSON.stringify(DEFAULT_SAVE));
+              function persist() { localStorage.setItem('soya_qilichi_save', JSON.stringify(save)); updateMenuUI(); }
+              function resetSave() { save = JSON.parse(JSON.stringify(DEFAULT_SAVE)); persist(); closeModals(); }
+
+              function getEquippedItem() {
+                return save.items.find(i => i.id === save.equippedId) || save.items[0];
+              }
+
+              // --- UI RENDERING ---
+              function updateMenuUI() {
+                document.getElementById('goldDisplay').textContent = save.gold;
+                const hero = HEROES[save.selectedHero];
+                const item = getEquippedItem();
+                const power = (hero.hp + item.hp) + (hero.atk + item.atk) * 6;
+                document.getElementById('powerDisplay').textContent = power;
+
+                const strip = document.getElementById('heroStrip');
+                strip.innerHTML = '';
+                HEROES.forEach(h => {
+                  const div = document.createElement('div');
+                  div.className = 'hero-card' + (h.id === save.selectedHero ? ' active' : '');
+                  div.innerHTML = `${h.icon}<span>${h.name}</span>`;
+                  div.onclick = () => { save.selectedHero = h.id; playTone(520, 'triangle', 0.1); persist(); };
+                  strip.appendChild(div);
+                });
+              }
+
+              function openModal(id) {
+                closeModals();
+                playTone(440, 'sine', 0.08);
+                document.getElementById(id).classList.remove('hidden');
+                if (id === 'storyModal') renderEpisodes();
+                if (id === 'invModal') renderInventory();
+                if (id === 'achieveModal') renderAchievements();
+              }
+              function closeModals() {
+                document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+              }
+
+              function renderEpisodes() {
+                const grid = document.getElementById('episodeGrid');
+                grid.innerHTML = '';
+                EPISODES.forEach(ep => {
+                  const card = document.createElement('div');
+                  card.className = 'ep-card unlocked';
+                  card.innerHTML = `
+                    <h3>${ep.title}</h3>
+                    <p>${ep.desc}</p>
+                    <div style="color:#ffd56b; font-weight:bold; font-size:13px;">Mukofot: 🪙 ${ep.reward}</div>
+                    <button class="gold-action-btn" onclick="startBattle('story', ${ep.id})">▶ BOSHLASH</button>
+                  `;
+                  grid.appendChild(card);
+                });
+              }
+
+              function renderInventory() {
+                const item = getEquippedItem();
+                const cost = item.lvl * 200;
+                document.getElementById('equippedPanel').innerHTML = `
+                  <div style="font-size:15px; font-weight:900; color:#ffd670; margin-bottom:6px;">TANLANGAN QUROL</div>
+                  <div style="font-size:42px; text-align:center; margin:8px 0;">${item.icon}</div>
+                  <div style="text-align:center; font-weight:900; font-size:16px; color:#fff;">${item.name} +${item.lvl}</div>
+                  <div style="margin:10px 0; font-size:13px; color:#d8c4eb; line-height:1.6;">
+                    ⚔️ Hujum kuchi: <b>+${item.atk}</b><br>
+                    ❤️ Jon bonusi: <b>+${item.hp}</b>
+                  </div>
+                  <button class="gold-action-btn" style="width:100%;" ${save.gold < cost ? 'disabled' : ''} onclick="upgradeItem(${item.id})">
+                    ⬆️ KUCHAYTIRISH (🪙 ${cost})
+                  </button>
+                `;
+
+                const grid = document.getElementById('inventoryGrid');
+                grid.innerHTML = '';
+                save.items.forEach(it => {
+                  const slot = document.createElement('div');
+                  slot.className = `item-slot rarity-${it.rarity}` + (it.id === save.equippedId ? ' equipped' : '');
+                  slot.innerHTML = `<div style="font-size:24px;">${it.icon}</div><div style="font-size:11px; font-weight:bold;">${it.name}</div><div style="font-size:10px; color:#ffd56b;">+${it.lvl}</div>`;
+                  slot.onclick = () => { save.equippedId = it.id; playTone(600, 'triangle', 0.08); persist(); renderInventory(); };
+                  grid.appendChild(slot);
+                });
+              }
+
+              function upgradeItem(id) {
+                const it = save.items.find(i => i.id === id);
+                const cost = it.lvl * 200;
+                if (save.gold >= cost) {
+                  save.gold -= cost;
+                  it.lvl += 1;
+                  it.atk = Math.round(it.atk * 1.28);
+                  it.hp = Math.round(it.hp * 1.25);
+                  playTone(780, 'sine', 0.2);
+                  persist();
+                  renderInventory();
+                }
+              }
+
+              function renderAchievements() {
+                document.getElementById('achieveList').innerHTML = `
+                  <div class="ep-card unlocked"><h3>⚔️ Birinchi Qadam</h3><p>O'yinga kirdingiz va qahramon tanladingiz (Bajarildi)</p></div>
+                  <div class="ep-card ${save.wins >= 1 ? 'unlocked' : ''}"><h3>🏆 Arena G'olibi</h3><p>Janglarda g'alaba qozoning: ${save.wins} ta g'alaba</p></div>
+                  <div class="ep-card ${save.gold >= 2000 ? 'unlocked' : ''}"><h3>🪙 Xazina Egasi</h3><p>2000 oltin to'plang (Hozir: ${save.gold})</p></div>
+                `;
+              }
+
+              // --- CANVAS & GAME ENGINE ---
+              const canvas = document.getElementById('gameCanvas');
+              const ctx = canvas.getContext('2d');
+              let W = canvas.width = window.innerWidth;
+              let H = canvas.height = window.innerHeight;
+              window.addEventListener('resize', () => {
+                W = canvas.width = window.innerWidth;
+                H = canvas.height = window.innerHeight;
+              });
+
+              let gameState = 'menu'; // 'menu' | 'battle'
+              let battleMode = 'story';
+              let currentStage = 0;
+              let waveIndex = 0;
+              let particles = [];
+              let floatingTexts = [];
+              let projectiles = [];
+              let screenShake = 0;
+              let animTick = 0;
+
+              let player = null;
+              let enemy = null;
+
+              const keys = { left: false, right: false };
+
+              function createFighter(isPlayer, heroData, bonusAtk = 0, bonusHp = 0) {
+                const groundY = H * 0.80;
+                return {
+                  isPlayer,
+                  name: heroData.name,
+                  color: heroData.color,
+                  cape: heroData.cape,
+                  weapon: heroData.weapon || 'sword',
+                  x: isPlayer ? W * 0.24 : W * 0.74,
+                  y: groundY,
+                  vx: 0,
+                  vy: 0,
+                  dir: isPlayer ? 1 : -1,
+                  hp: heroData.hp + bonusHp,
+                  maxHp: heroData.hp + bonusHp,
+                  atk: heroData.atk + bonusAtk,
+                  spd: heroData.spd,
+                  energy: 100,
+                  grounded: true,
+                  atkTimer: 0,
+                  dashTimer: 0,
+                  hurtTimer: 0,
+                  combo: 0,
+                  comboTimer: 0,
+                  aiCooldown: 45
+                };
+              }
+
+              function startBattle(mode, stageIdx) {
+                closeModals();
+                gameState = 'battle';
+                battleMode = mode;
+                currentStage = stageIdx;
+                waveIndex = 0;
+                particles = [];
+                floatingTexts = [];
+                projectiles = [];
+
+                document.getElementById('mainMenuUI').classList.add('hidden');
+                document.getElementById('battleHUD').classList.remove('hidden');
+
+                const h = HEROES[save.selectedHero];
+                const it = getEquippedItem();
+                player = createFighter(true, h, it.atk, it.hp);
+                document.getElementById('hudPlayerName').textContent = player.name.toUpperCase();
+                spawnWaveEnemy();
+                playTone(320, 'sawtooth', 0.25);
+              }
+
+              function spawnWaveEnemy() {
+                let eData;
+                if (battleMode === 'arena') {
+                  const opp = HEROES[(save.selectedHero + 2) % HEROES.length];
+                  eData = { name: opp.name + " (Raqib)", color: opp.color, cape: opp.cape, hp: opp.hp + 90, atk: opp.atk + 6, spd: opp.spd * 0.9, weapon: opp.weapon };
+                  document.getElementById('hudWaveInfo').textContent = "ARENA 1 VS 1";
+                } else if (battleMode === 'bossrush') {
+                  const bosses = [
+                    { name: "Temir Qalqon", color: "#4e6478", cape: "#1e2933", hp: 240, atk: 18, spd: 3.1, weapon: "axe" },
+                    { name: "Zindon Ovchisi", color: "#3b7a47", cape: "#193b20", hp: 310, atk: 24, spd: 4.2, weapon: "dagger" },
+                    { name: "Olov Dev", color: "#c94418", cape: "#5c1805", hp: 400, atk: 30, spd: 3.4, weapon: "hammer" },
+                    { name: "Soya Hukmdori", color: "#68269c", cape: "#220838", hp: 520, atk: 38, spd: 4.5, weapon: "sword" }
+                  ];
+                  eData = bosses[waveIndex];
+                  document.getElementById('hudWaveInfo').textContent = `BOSS ${waveIndex + 1}/4`;
+                } else {
+                  const ep = EPISODES[currentStage];
+                  const eName = ep.enemies[waveIndex];
+                  const mult = 1 + currentStage * 0.35 + waveIndex * 0.25;
+                  eData = {
+                    name: eName,
+                    color: waveIndex === 0 ? "#4d7c3f" : "#8c2b32",
+                    cape: "#241926",
+                    hp: Math.round(160 * mult),
+                    atk: Math.round(15 * mult),
+                    spd: 3.3 + currentStage * 0.25,
+                    weapon: waveIndex === 0 ? "spear" : "axe"
+                  };
+                  document.getElementById('hudWaveInfo').textContent = `${ep.title} (${waveIndex + 1}/2)`;
+                }
+                enemy = createFighter(false, eData);
+                document.getElementById('hudEnemyName').textContent = enemy.name.toUpperCase();
+              }
+
+              function exitToMenu() {
+                gameState = 'menu';
+                document.getElementById('battleHUD').classList.add('hidden');
+                document.getElementById('mainMenuUI').classList.remove('hidden');
+                updateMenuUI();
+              }
+
+              // --- COMBAT ACTIONS ---
+              function triggerAttack(attacker, defender, isUlt = false) {
+                if (attacker.atkTimer > 0 && !isUlt) return;
+                attacker.atkTimer = isUlt ? 24 : 16;
+                playTone(isUlt ? 190 : 280, 'sawtooth', isUlt ? 0.25 : 0.1);
+
+                if (attacker.weapon === 'staff' || isUlt) {
+                  projectiles.push({
+                    x: attacker.x + attacker.dir * 30,
+                    y: attacker.y - 34,
+                    vx: attacker.dir * (isUlt ? 13 : 9),
+                    ownerPlayer: attacker.isPlayer,
+                    dmg: Math.round(attacker.atk * (isUlt ? 2.1 : 1.1)),
+                    color: isUlt ? '#5ce1ff' : '#42f57b',
+                    radius: isUlt ? 18 : 11
+                  });
+                  return;
+                }
+
+                const reach = 88;
+                const dx = (defender.x - attacker.x) * attacker.dir;
+                if (dx > -20 && dx < reach && Math.abs(defender.y - attacker.y) < 65) {
+                  applyDamage(attacker, defender, attacker.atk);
+                }
+              }
+
+              function applyDamage(attacker, defender, rawDmg) {
+                const dmg = Math.max(5, Math.round(rawDmg * (0.9 + Math.random() * 0.25)));
+                defender.hp = Math.max(0, defender.hp - dmg);
+                defender.hurtTimer = 10;
+                defender.vx = attacker.dir * 6;
+                screenShake = 6;
+                playTone(130, 'square', 0.12, 0.2);
+
+                if (attacker.isPlayer) {
+                  attacker.combo += 1;
+                  attacker.comboTimer = 90;
+                  attacker.energy = Math.min(100, attacker.energy + 14);
+                }
+
+                floatingTexts.push({
+                  x: defender.x,
+                  y: defender.y - 68,
+                  text: `-${dmg}`,
+                  color: attacker.isPlayer ? '#ffdf59' : '#ff4f4f',
+                  life: 40
+                });
+
+                for (let i = 0; i < 10; i++) {
+                  particles.push({
+                    x: defender.x,
+                    y: defender.y - 32,
+                    vx: (Math.random() - 0.5) * 9,
+                    vy: (Math.random() - 0.8) * 8,
+                    color: attacker.isPlayer ? '#ffd24c' : '#ff3b3b',
+                    life: 24
+                  });
+                }
+              }
+
+              function playerJump() {
+                if (!player || !player.grounded) return;
+                player.vy = -14.5;
+                player.grounded = false;
+                playTone(360, 'sine', 0.12);
+              }
+              function playerDash() {
+                if (!player || player.dashTimer > 0) return;
+                player.dashTimer = 14;
+                player.vx = player.dir * 15;
+                playTone(480, 'triangle', 0.1);
+              }
+              function playerUlt() {
+                if (!player || player.energy < 100) return;
+                player.energy = 0;
+                triggerAttack(player, enemy, true);
+              }
+
+              // Touch & Keyboard Bindings
+              document.getElementById('btn-atk').addEventListener('touchstart', e => { e.preventDefault(); if (player) triggerAttack(player, enemy); });
+              document.getElementById('btn-jmp').addEventListener('touchstart', e => { e.preventDefault(); playerJump(); });
+              document.getElementById('btn-dsh').addEventListener('touchstart', e => { e.preventDefault(); playerDash(); });
+              document.getElementById('btn-ult').addEventListener('touchstart', e => { e.preventDefault(); playerUlt(); });
+
+              const joyZone = document.getElementById('joystickZone');
+              const joyKnob = document.getElementById('joystickKnob');
+              joyZone.addEventListener('touchmove', e => {
+                e.preventDefault();
+                const rect = joyZone.getBoundingClientRect();
+                const touch = e.touches[0];
+                const dx = touch.clientX - (rect.left + rect.width / 2);
+                const clamped = Math.max(-36, Math.min(36, dx));
+                joyKnob.style.transform = `translateX(${clamped}px)`;
+                keys.left = clamped < -10;
+                keys.right = clamped > 10;
+              });
+              joyZone.addEventListener('touchend', () => {
+                joyKnob.style.transform = 'translateX(0px)';
+                keys.left = false;
+                keys.right = false;
+              });
+
+              window.addEventListener('keydown', e => {
+                if (gameState !== 'battle') return;
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') playerJump();
+                if (e.code === 'KeyJ' || e.code === 'KeyZ') triggerAttack(player, enemy);
+                if (e.code === 'KeyK' || e.code === 'KeyX') playerDash();
+                if (e.code === 'KeyL' || e.code === 'KeyC') playerUlt();
+              });
+              window.addEventListener('keyup', e => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+              });
+
+              // --- DRAWING STYLIZED 2D GRAPHICS (BLACKMOOR INSPIRED) ---
+              function drawBackground(theme) {
+                const groundY = H * 0.80;
+                // Sky Gradient
+                const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+                if (theme === 'bridge') {
+                  sky.addColorStop(0, '#09152b');
+                  sky.addColorStop(1, '#1d3b66');
+                } else if (theme === 'dungeon') {
+                  sky.addColorStop(0, '#171024');
+                  sky.addColorStop(1, '#2c1e3d');
+                } else {
+                  sky.addColorStop(0, '#1c120d');
+                  sky.addColorStop(0.6, '#4a2e16');
+                  sky.addColorStop(1, '#8c5823');
+                }
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H);
+
+                // Giant Glowing Moon (Golden or Cyan)
+                const moonX = theme === 'bridge' ? W * 0.35 : W * 0.78;
+                const moonY = H * 0.28;
+                const moonColor = theme === 'bridge' ? 'rgba(92, 225, 255, 0.28)' : 'rgba(255, 204, 77, 0.32)';
+                const glow = ctx.createRadialGradient(moonX, moonY, 15, moonX, moonY, 180);
+                glow.addColorStop(0, theme === 'bridge' ? '#a6f3ff' : '#fff0a6');
+                glow.addColorStop(0.4, moonColor);
+                glow.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, 180, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tavern Silhouette / Castle Pillars
+                ctx.fillStyle = '#1f1410';
+                ctx.fillRect(0, groundY - 240, W * 0.32, 240);
+                // Glowing Tavern Window
+                ctx.fillStyle = '#ffb833';
+                ctx.fillRect(W * 0.05, groundY - 170, 56, 85);
+                ctx.strokeStyle = '#2b180e';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(W * 0.05, groundY - 170, 56, 85);
+
+                // Wooden Ground Floor
+                ctx.fillStyle = '#332016';
+                ctx.fillRect(0, groundY, W, H - groundY);
+                ctx.fillStyle = '#5c3b28';
+                ctx.fillRect(0, groundY, W, 12);
+                ctx.strokeStyle = '#170d08';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, groundY);
+                ctx.lineTo(W, groundY);
+                ctx.stroke();
+              }
+
+              function drawCartoonCharacter(x, y, dir, color, cape, weapon, bob, atkProg, isHurt) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(dir, 1);
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                ctx.beginPath();
+                ctx.ellipse(0, 2, 24, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cape
+                ctx.fillStyle = cape;
+                ctx.beginPath();
+                ctx.moveTo(-8, -42 + bob);
+                ctx.lineTo(-26 - Math.sin(animTick * 0.12) * 4, -8);
+                ctx.lineTo(-4, -10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#0f0a0c';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // Legs
+                ctx.fillStyle = '#1f1a24';
+                ctx.fillRect(-11, -16, 8, 16);
+                ctx.fillRect(3, -16, 8, 16);
+
+                // Chunky Torso (Blackmoor thick outline style)
+                ctx.fillStyle = isHurt ? '#ffffff' : color;
+                ctx.beginPath();
+                ctx.roundRect(-15, -44 + bob, 30, 30, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                // Head
+                ctx.fillStyle = isHurt ? '#ffffff' : '#f2c29b';
+                ctx.beginPath();
+                ctx.roundRect(-13, -66 + bob, 26, 24, 7);
+                ctx.fill();
+                ctx.stroke();
+
+                // Helmet / Hair Band
+                ctx.fillStyle = '#29212e';
+                ctx.fillRect(-14, -67 + bob, 28, 8);
+
+                // Eyes
+                ctx.fillStyle = '#111';
+                ctx.fillRect(3, -57 + bob, 4, 5);
+                ctx.fillRect(10, -57 + bob, 4, 5);
+
+                // Weapon Swing
+                ctx.save();
+                ctx.translate(10, -30 + bob);
+                const swingAngle = atkProg > 0 ? (1 - atkProg) * 2.1 - 0.6 : -0.35;
+                ctx.rotate(swingAngle);
+
+                ctx.fillStyle = '#d9e2ec';
+                ctx.strokeStyle = '#111';
+                ctx.lineWidth = 2.5;
+                if (weapon === 'axe' || weapon === 'hammer') {
+                  ctx.fillStyle = '#734a26';
+                  ctx.fillRect(-2, -34, 5, 38);
+                  ctx.fillStyle = '#9fb3c8';
+                  ctx.fillRect(-8, -38, 22, 14);
+                  ctx.strokeRect(-8, -38, 22, 14);
+                } else if (weapon === 'staff') {
+                  ctx.fillStyle = '#6b4226';
+                  ctx.fillRect(-2, -40, 4, 44);
+                  ctx.fillStyle = '#38f2ff';
+                  ctx.beginPath();
+                  ctx.arc(0, -42, 7, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.stroke();
+                } else {
+                  // Broadsword / Spear
+                  ctx.beginPath();
+                  ctx.moveTo(-3, 0);
+                  ctx.lineTo(-4, -38);
+                  ctx.lineTo(0, -46);
+                  ctx.lineTo(4, -38);
+                  ctx.lineTo(3, 0);
+                  ctx.closePath();
+                  ctx.fill();
+                  ctx.stroke();
+                }
+                ctx.restore();
+                ctx.restore();
+              }
+
+              // --- MAIN LOOP ---
+              function updateAndRender() {
+                animTick++;
+                ctx.save();
+                if (screenShake > 0) {
+                  ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+                  screenShake--;
+                }
+
+                if (gameState === 'menu') {
+                  drawBackground('tavern');
+                  const groundY = H * 0.80;
+                  // Draw all 6 heroes standing together on the left side like the reference screenshot
+                  HEROES.forEach((h, idx) => {
+                    const hx = W * (0.11 + idx * 0.062);
+                    const hy = groundY + (idx % 2 === 0 ? 4 : -4);
+                    const bob = Math.sin(animTick * 0.08 + idx) * 2.5;
+                    drawCartoonCharacter(hx, hy, 1, h.color, h.cape, h.weapon, bob, 0, false);
+                    if (idx === save.selectedHero) {
+                      ctx.fillStyle = '#ffd559';
+                      ctx.font = 'bold 13px sans-serif';
+                      ctx.textAlign = 'center';
+                      ctx.fillText('▼ ' + h.name, hx, hy - 76 + bob);
+                    }
+                  });
+                } else if (gameState === 'battle') {
+                  const bgTheme = battleMode === 'story' ? EPISODES[currentStage].bg : (battleMode === 'bossrush' ? 'dungeon' : 'arena');
+                  drawBackground(bgTheme);
+
+                  const groundY = H * 0.80;
+                  // Update Player
+                  if (player.dashTimer > 0) {
+                    player.dashTimer--;
+                  } else {
+                    if (keys.left) { player.vx = -player.spd; player.dir = -1; }
+                    else if (keys.right) { player.vx = player.spd; player.dir = 1; }
+                    else { player.vx *= 0.72; }
+                  }
+                  player.vy += 0.75;
+                  player.x = Math.max(40, Math.min(W - 40, player.x + player.vx));
+                  player.y += player.vy;
+                  if (player.y >= groundY) { player.y = groundY; player.vy = 0; player.grounded = true; }
+                  if (player.atkTimer > 0) player.atkTimer--;
+                  if (player.hurtTimer > 0) player.hurtTimer--;
+                  if (player.comboTimer > 0) player.comboTimer--; else player.combo = 0;
+
+                  // Update Enemy AI
+                  const dist = player.x - enemy.x;
+                  enemy.dir = dist >= 0 ? 1 : -1;
+                  if (Math.abs(dist) > 72) {
+                    enemy.vx = enemy.dir * enemy.spd * 0.65;
+                  } else {
+                    enemy.vx *= 0.7;
+                    if (enemy.aiCooldown <= 0) {
+                      triggerAttack(enemy, player);
+                      enemy.aiCooldown = 52;
+                    }
+                  }
+                  if (enemy.aiCooldown > 0) enemy.aiCooldown--;
+                  if (enemy.atkTimer > 0) enemy.atkTimer--;
+                  if (enemy.hurtTimer > 0) enemy.hurtTimer--;
+                  enemy.x = Math.max(40, Math.min(W - 40, enemy.x + enemy.vx));
+
+                  // Projectiles
+                  projectiles.forEach((p, idx) => {
+                    p.x += p.vx;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    const target = p.ownerPlayer ? enemy : player;
+                    if (Math.abs(p.x - target.x) < 35 && Math.abs(p.y - (target.y - 32)) < 45) {
+                      applyDamage(p.ownerPlayer ? player : enemy, target, p.dmg);
+                      projectiles.splice(idx, 1);
+                    } else if (p.x < 0 || p.x > W) {
+                      projectiles.splice(idx, 1);
+                    }
+                  });
+
+                  // Draw Fighters
+                  drawCartoonCharacter(player.x, player.y, player.dir, player.color, player.cape, player.weapon, Math.sin(animTick * 0.15) * 2, player.atkTimer / 16, player.hurtTimer > 0);
+                  drawCartoonCharacter(enemy.x, enemy.y, enemy.dir, enemy.color, enemy.cape, enemy.weapon, Math.sin(animTick * 0.15 + 1) * 2, enemy.atkTimer / 16, enemy.hurtTimer > 0);
+
+                  // Particles & Floating Damage
+                  particles.forEach((pt, i) => {
+                    pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.3; pt.life--;
+                    ctx.fillStyle = pt.color;
+                    ctx.fillRect(pt.x, pt.y, 5, 5);
+                    if (pt.life <= 0) particles.splice(i, 1);
+                  });
+                  floatingTexts.forEach((ft, i) => {
+                    ft.y -= 1.2; ft.life--;
+                    ctx.fillStyle = ft.color;
+                    ctx.font = '900 18px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    if (ft.life <= 0) floatingTexts.splice(i, 1);
+                  });
+
+                  // Update HUD Bars
+                  document.getElementById('hudPlayerHP').style.width = `${(player.hp / player.maxHp) * 100}%`;
+                  document.getElementById('hudPlayerEN').style.width = `${player.energy}%`;
+                  document.getElementById('hudEnemyHP').style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
+                  document.getElementById('hudCombo').textContent = player.combo > 1 ? `${player.combo} COMBO!` : '';
+
+                  // Check Win / Loss
+                  if (enemy.hp <= 0) {
+                    const maxWaves = battleMode === 'bossrush' ? 4 : (battleMode === 'story' ? 2 : 1);
+                    if (waveIndex + 1 < maxWaves) {
+                      waveIndex++;
+                      player.hp = Math.min(player.maxHp, player.hp + 45);
+                      spawnWaveEnemy();
+                    } else {
+                      const prize = battleMode === 'bossrush' ? 1100 : (battleMode === 'story' ? EPISODES[currentStage].reward : 350);
+                      save.gold += prize;
+                      save.wins += 1;
+                      persist();
+                      playTone(660, 'triangle', 0.35);
+                      alert(`G'ALABA! +${prize} 🪙 oltin qo'lga kiritildi!`);
+                      exitToMenu();
+                    }
+                  } else if (player.hp <= 0) {
+                    playTone(110, 'sawtooth', 0.4);
+                    alert("MAG'LUBIYAT! Jihozlaringizni kuchaytirib qayta urinib ko'ring.");
+                    exitToMenu();
+                  }
+                }
+
+                ctx.restore();
+                requestAnimationFrame(updateAndRender);
+              }
+
+              updateMenuUI();
+              requestAnimationFrame(updateAndRender);
+            </script>
+          </body>
+          </html>
+          GAME_HTML_EOF
+
+      - name: Capacitor o'rnatish va Android loyihasini yig'ish
+        run: |
+          npm install
+          npx cap add android
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="sensorLandscape"/' $MANIFEST
+          npx cap sync android
+
+      - name: Debug APK yaratish
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Tayyor APK faylni yuklash
+        uses: actions/upload-artifact@v4
+        with:
+          name: Soya-Qilichi-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
